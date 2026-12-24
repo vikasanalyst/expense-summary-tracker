@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Final Summary View — My Expenses</title>
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -131,6 +132,25 @@
             <strong>Open combined view</strong>
             <p class="step-desc">Review Total Expense, Category Wise, and Next Due above.</p>
           </div>
+        </div>
+
+        <div class="gmail-box" id="gmailBox">
+          <div class="gmail-box-header">
+            <strong>Gmail Auto-Check (Read-Only)</strong>
+            <span class="gmail-status" id="gmailStatus">Not connected</span>
+          </div>
+          <div id="gmailConfigRow" class="gmail-config">
+            <input id="gmailClientIdInput" type="text" placeholder="Paste Google OAuth Client ID once" />
+            <button id="saveClientIdBtn" class="btn-mini" type="button">Save</button>
+          </div>
+          <div class="gmail-actions">
+            <button id="connectGmailBtn" class="btn-google" type="button">Sign in with Gmail</button>
+            <button id="scanGmailBtn" class="btn-primary hidden" type="button">Scan This Month</button>
+            <button id="disconnectGmailBtn" class="text-btn muted hidden" type="button">Disconnect</button>
+          </div>
+          <p class="gmail-help" id="gmailHelpText">
+            Needs a free Google Cloud OAuth Client ID with <code>https://vikasanalyst.github.io</code> as an Authorized JavaScript Origin.
+          </p>
         </div>
 
         <div class="action-row">

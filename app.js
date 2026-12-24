@@ -495,6 +495,199 @@
     }
   });
 
+  // --- Option 1: Direct Gmail Sign-In (Google Identity Services + Gmail API) ---
+  const GMAIL_CLIENT_ID_KEY = "expense_gmail_client_id_v1";
+  const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+  let gmailAccessToken = null;
+  let tokenClient = null;
+
+  const gmailStatusEl = document.getElementById("gmailStatus");
+  const gmailClientIdInput = document.getElementById("gmailClientIdInput");
+  const gmailConfigRow = document.getElementById("gmailConfigRow");
+  const connectGmailBtn = document.getElementById("connectGmailBtn");
+  const scanGmailBtn = document.getElementById("scanGmailBtn");
+  const disconnectGmailBtn = document.getElementById("disconnectGmailBtn");
+  const gmailHelpText = document.getElementById("gmailHelpText");
+
+  function updateGmailUI(message) {
+    const savedId = localStorage.getItem(GMAIL_CLIENT_ID_KEY) || "";
+    if (savedId && !gmailClientIdInput.value) {
+      gmailClientIdInput.value = savedId;
+    }
+    const isConnected = Boolean(gmailAccessToken);
+    gmailStatusEl.textContent = isConnected ? "Connected" : "Not connected";
+    gmailStatusEl.classList.toggle("connected", isConnected);
+    connectGmailBtn.classList.toggle("hidden", isConnected);
+    scanGmailBtn.classList.toggle("hidden", !isConnected);
+    disconnectGmailBtn.classList.toggle("hidden", !isConnected);
+    gmailConfigRow.classList.toggle("hidden", isConnected);
+    if (message) {
+      gmailHelpText.textContent = message;
+    }
+  }
+
+  function detectCard(text) {
+    const t = text.toLowerCase();
+    if (t.includes("idfc")) return "IDFC First";
+    if (t.includes("hdfc")) return "HDFC";
+    if (t.includes("icici")) return "ICICI";
+    if (t.includes("pnb") || t.includes("punjab national")) return "PNB";
+    if (t.includes("indusind")) return "IndusInd";
+    if (t.includes("axis")) return "Axis";
+    if (t.includes("au small") || t.includes("au bank")) return "AU Small Finance";
+    return "UPI / Debit";
+  }
+
+  function detectCategory(text) {
+    const t = text.toLowerCase();
+    if (/(bigbasket|blinkit|zepto|dmart|instamart|grocery|supermarket|kirana)/.test(t)) return "Groceries & Daily Essentials";
+    if (/(swiggy|zomato|restaurant|cafe|starbucks|dominos|food|dining)/.test(t)) return "Dining & Delivery";
+    if (/(fuel|petrol|diesel|indianoil|bpcl|hpcl|uber|ola|rapido|indigo|irctc|flight|metro|travel)/.test(t)) return "Travel & Fuel";
+    if (/(amazon|flipkart|myntra|ajio|nykaa|shopping|mall)/.test(t)) return "Shopping";
+    if (/(netflix|spotify|youtube|prime|hotstar|apple|google one|subscription)/.test(t)) return "Subscriptions";
+    if (/(electricity|broadband|airtel|jio|vodafone|gas|water|bill|recharge|utility|insurance)/.test(t)) return "Bills & Utilities";
+    return "Untagged";
+  }
+
+  function parseAmount(text) {
+    const match = text.match(/(?:₹|INR|Rs\.?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+    if (!match) return null;
+    const val = Number(match[1].replace(/,/g, ""));
+    return isNaN(val) || val <= 0 ? null : val;
+  }
+
+  function parseMerchant(subject, snippet) {
+    const atMatch = snippet.match(/\bat\s+([A-Za-z0-9 &.'-]{2,32})/i);
+    if (atMatch) return atMatch[1].trim();
+    const toMatch = snippet.match(/\bto\s+([A-Za-z0-9 &.'-]{2,32})/i);
+    if (toMatch) return toMatch[1].trim();
+    return (subject || "Bank Alert").slice(0, 42);
+  }
+
+  function getHeader(headers, name) {
+    const h = (headers || []).find((x) => x.name.toLowerCase() === name.toLowerCase());
+    return h ? h.value : "";
+  }
+
+  function connectGmail() {
+    const clientId = (localStorage.getItem(GMAIL_CLIENT_ID_KEY) || gmailClientIdInput.value || "").trim();
+    if (!clientId) {
+      updateGmailUI("Please paste and save your Google OAuth Client ID first.");
+      gmailClientIdInput.focus();
+      return;
+    }
+    if (!window.google || !google.accounts || !google.accounts.oauth2) {
+      updateGmailUI("Google Sign-In script is still loading. Please try again in a second.");
+      return;
+    }
+    localStorage.setItem(GMAIL_CLIENT_ID_KEY, clientId);
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: GMAIL_SCOPE,
+      callback: (resp) => {
+        if (resp.error) {
+          updateGmailUI("Sign-in failed: " + (resp.error_description || resp.error));
+          return;
+        }
+        gmailAccessToken = resp.access_token;
+        updateGmailUI("Signed in! Tap 'Scan This Month' to check statements & alerts.");
+      }
+    });
+    tokenClient.requestAccessToken({ prompt: "consent" });
+  }
+
+  async function scanGmailForMonth() {
+    if (!gmailAccessToken) {
+      connectGmail();
+      return;
+    }
+    scanGmailBtn.disabled = true;
+    scanGmailBtn.textContent = "Scanning…";
+    try {
+      const start = `${selectedMonth.replace("-", "/")}/01`;
+      const endMonth = shiftMonth(selectedMonth, 1);
+      const end = `${endMonth.replace("-", "/")}/01`;
+      const query = `after:${start} before:${end} (statement OR debited OR spent OR transaction OR "credit card" OR bill OR UPI OR HDFC OR ICICI OR IDFC OR Axis OR IndusInd OR PNB OR "AU Small Finance")`;
+
+      const listRes = await fetch(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent(query)}`,
+        { headers: { Authorization: `Bearer ${gmailAccessToken}` } }
+      );
+      if (listRes.status === 401) {
+        gmailAccessToken = null;
+        updateGmailUI("Session expired. Please sign in with Gmail again.");
+        return;
+      }
+      const listData = await listRes.json();
+      const messages = listData.messages || [];
+      const existingIds = new Set(state.transactions.map((t) => t.gmailId).filter(Boolean));
+
+      let added = 0;
+      for (const m of messages) {
+        if (existingIds.has(m.id)) continue;
+        const msgRes = await fetch(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`,
+          { headers: { Authorization: `Bearer ${gmailAccessToken}` } }
+        );
+        const msg = await msgRes.json();
+        const subject = getHeader(msg.payload?.headers, "Subject");
+        const from = getHeader(msg.payload?.headers, "From");
+        const dateHeader = getHeader(msg.payload?.headers, "Date");
+        const snippet = msg.snippet || "";
+        const combined = `${from} ${subject} ${snippet}`;
+
+        const amount = parseAmount(combined);
+        if (!amount) continue;
+
+        const parsedDate = dateHeader ? new Date(dateHeader) : new Date();
+        const isoDate = !isNaN(parsedDate.getTime())
+          ? parsedDate.toISOString().slice(0, 10)
+          : `${selectedMonth}-01`;
+
+        const isCharge = /(late fee|forex|markup|fuel surcharge|gst on|annual fee|finance charge)/i.test(combined);
+        state.transactions.push({
+          id: "gm_" + m.id,
+          gmailId: m.id,
+          date: isoDate,
+          card: detectCard(combined),
+          category: detectCategory(combined),
+          merchant: parseMerchant(subject, snippet),
+          amount,
+          source: "Gmail Statement",
+          isCharge,
+          duplicateIgnored: false
+        });
+        added++;
+      }
+
+      saveState();
+      render();
+      updateGmailUI(`Checked ${messages.length} emails — added ${added} new ${added === 1 ? "entry" : "entries"}.`);
+    } catch (err) {
+      updateGmailUI("Could not scan Gmail. Please check your connection and try again.");
+    } finally {
+      scanGmailBtn.disabled = false;
+      scanGmailBtn.textContent = "Scan This Month";
+    }
+  }
+
+  document.getElementById("saveClientIdBtn").addEventListener("click", () => {
+    const val = gmailClientIdInput.value.trim();
+    if (!val) return;
+    localStorage.setItem(GMAIL_CLIENT_ID_KEY, val);
+    updateGmailUI("Client ID saved on this device. Tap 'Sign in with Gmail'.");
+  });
+  connectGmailBtn.addEventListener("click", connectGmail);
+  scanGmailBtn.addEventListener("click", scanGmailForMonth);
+  disconnectGmailBtn.addEventListener("click", () => {
+    if (gmailAccessToken && window.google?.accounts?.oauth2) {
+      google.accounts.oauth2.revoke(gmailAccessToken, () => {});
+    }
+    gmailAccessToken = null;
+    updateGmailUI("Disconnected from Gmail.");
+  });
+
   populateSelects();
+  updateGmailUI();
   render();
 })();
