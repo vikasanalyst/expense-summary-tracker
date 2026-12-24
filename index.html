@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Final Summary View — My Expenses</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div>
+        <h1 class="app-title">My Expense Summary</h1>
+        <p class="app-subtitle" id="activeFilterLabel">All cards &amp; UPI combined</p>
+      </div>
+      <div class="month-switcher" aria-label="Select month">
+        <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="Previous month">&#8249;</button>
+        <span id="currentMonthLabel" class="month-label">Dec 2026</span>
+        <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="Next month">&#8250;</button>
+      </div>
+    </header>
+
+    <!-- 1. One Master Home Screen -->
+    <section class="section" aria-labelledby="heroHeading">
+      <div class="hero-card">
+        <div class="hero-top">
+          <span class="eyebrow" id="heroHeading">Grand Total Expense</span>
+          <button id="clearCardFilterBtn" class="chip-clear hidden" type="button">Show all cards</button>
+        </div>
+        <div class="grand-total" id="grandTotal">₹0</div>
+        <p class="hero-meta" id="heroMeta">0 entries counted this month</p>
+
+        <div class="dues-box">
+          <div class="dues-row">
+            <div class="due-stat">
+              <span class="due-label">Total Bill</span>
+              <span class="due-value" id="totalDue">₹0</span>
+            </div>
+            <div class="due-stat">
+              <span class="due-label">Already Paid</span>
+              <span class="due-value paid" id="totalPaid">₹0</span>
+            </div>
+            <div class="due-stat">
+              <span class="due-label">Still Left</span>
+              <span class="due-value left" id="totalLeft">₹0</span>
+            </div>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="paidProgress"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card-by-Card Strip -->
+      <div class="section-header">
+        <h2 class="section-title">Cards &amp; UPI</h2>
+        <span class="section-hint">Tap a card to filter</span>
+      </div>
+      <div class="card-strip" id="cardStrip"></div>
+    </section>
+
+    <!-- 2. Category-Wise View -->
+    <section class="section" aria-labelledby="categoryHeading">
+      <div class="section-header">
+        <h2 class="section-title" id="categoryHeading">Where the Money Went</h2>
+        <span class="section-hint">Tap to drill down</span>
+      </div>
+      <ul class="category-list" id="categoryList"></ul>
+    </section>
+
+    <!-- 3. Quick "Watch Out" Checks -->
+    <section class="section" aria-labelledby="watchOutHeading">
+      <div class="section-header">
+        <h2 class="section-title" id="watchOutHeading">Quick Watch Out Checks</h2>
+      </div>
+      <div class="watch-list">
+        <div class="watch-card" id="spikeCard">
+          <div class="watch-icon spike">↗</div>
+          <div class="watch-body">
+            <div class="watch-title">Biggest Spike</div>
+            <div class="watch-main" id="spikeMain">Calculating…</div>
+            <div class="watch-sub" id="spikeSub">Compared to last month</div>
+          </div>
+        </div>
+
+        <div class="watch-card" id="chargesCard">
+          <div class="watch-icon charge">₹</div>
+          <div class="watch-body">
+            <div class="watch-title">Extra Charges</div>
+            <div class="watch-main" id="chargesMain">₹0</div>
+            <div class="watch-sub" id="chargesSub">Late fees, forex, fuel surcharge &amp; GST on fees</div>
+          </div>
+        </div>
+
+        <div class="watch-card" id="duplicateCard">
+          <div class="watch-icon dup">!</div>
+          <div class="watch-body">
+            <div class="watch-title">Duplicate Guard</div>
+            <div class="watch-main" id="dupMain">All clean</div>
+            <div class="watch-sub" id="dupSub">No overlapping Gmail / UPI entries found</div>
+            <div id="dupItems" class="dup-items"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. How It Updates Every Month -->
+    <section class="section" aria-labelledby="updateHeading">
+      <div class="section-header">
+        <h2 class="section-title" id="updateHeading">Monthly Update Steps</h2>
+      </div>
+      <div class="steps-card">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <div>
+            <strong>Pull statements from your Gmail ID</strong>
+            <p class="step-desc">Add or import this month's card bills and UPI entries.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <div>
+            <strong>Check quick total matches your bank bills</strong>
+            <p class="step-desc" id="step2Status">All entries tagged and ready.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <div>
+            <strong>Open combined view</strong>
+            <p class="step-desc">Review Total Expense, Category Wise, and Next Due above.</p>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button id="openAddModalBtn" class="btn-primary" type="button">+ Add Entry</button>
+          <button id="importBtn" class="btn-secondary" type="button">Import JSON/CSV</button>
+          <input id="importFileInput" type="file" accept=".json,.csv" class="hidden" />
+        </div>
+        <div class="secondary-actions">
+          <button id="markAllPaidBtn" class="text-btn" type="button">Mark filtered bill paid</button>
+          <button id="resetDemoBtn" class="text-btn muted" type="button">Reset sample data</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      All data stays on this device (localStorage). Simple HTML, CSS &amp; JS.
+    </footer>
+  </div>
+
+  <!-- Add Entry Modal -->
+  <div class="modal-backdrop hidden" id="addModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="addModalTitle">Add Expense</h3>
+        <button id="closeAddModalBtn" class="icon-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="addEntryForm" class="form-stack">
+        <label class="field">
+          <span>Card / Payment</span>
+          <select id="entryCard" required></select>
+        </label>
+        <label class="field">
+          <span>Category</span>
+          <select id="entryCategory" required></select>
+        </label>
+        <label class="field">
+          <span>Merchant / Description</span>
+          <input id="entryMerchant" type="text" placeholder="e.g. BigBasket, Swiggy, IndianOil" required />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Amount (₹)</span>
+            <input id="entryAmount" type="number" min="1" step="0.01" placeholder="500" required />
+          </label>
+          <label class="field">
+            <span>Date</span>
+            <input id="entryDate" type="date" required />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input id="entryIsCharge" type="checkbox" />
+          <span>Extra charge (late fee, forex, fuel surcharge, GST)</span>
+        </label>
+        <label class="field">
+          <span>Source</span>
+          <select id="entrySource">
+            <option value="Gmail Statement">Gmail Statement</option>
+            <option value="UPI / Manual">UPI / Manual</option>
+          </select>
+        </label>
+        <div class="action-row">
+          <button type="submit" class="btn-primary">Save Entry</button>
+          <button type="button" id="cancelAddModalBtn" class="btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
