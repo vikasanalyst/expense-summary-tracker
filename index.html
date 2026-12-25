@@ -6,6 +6,8 @@
   <title>Final Summary View — My Expenses</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -22,151 +24,244 @@
       </div>
     </header>
 
-    <!-- 1. One Master Home Screen -->
-    <section class="section" aria-labelledby="heroHeading">
-      <div class="hero-card">
-        <div class="hero-top">
-          <span class="eyebrow" id="heroHeading">Grand Total Expense</span>
-          <button id="clearCardFilterBtn" class="chip-clear hidden" type="button">Show all cards</button>
-        </div>
-        <div class="grand-total" id="grandTotal">₹0</div>
-        <p class="hero-meta" id="heroMeta">0 entries counted this month</p>
+    <!-- Main 2-Tab Navigation -->
+    <nav class="tab-bar" aria-label="View switcher">
+      <button type="button" class="tab-btn active" data-tab="summary" id="tabSummaryBtn">Summary</button>
+      <button type="button" class="tab-btn" data-tab="statements" id="tabStatementsBtn">
+        Statements <span class="tab-badge hidden" id="statementsCountBadge">0</span>
+      </button>
+    </nav>
 
-        <div class="dues-box">
-          <div class="dues-row">
-            <div class="due-stat">
-              <span class="due-label">Total Bill</span>
-              <span class="due-value" id="totalDue">₹0</span>
+    <!-- ==================== TAB 1: SUMMARY ==================== -->
+    <main id="summaryView">
+      <!-- 1. One Master Home Screen -->
+      <section class="section" aria-labelledby="heroHeading">
+        <div class="hero-card">
+          <div class="hero-top">
+            <span class="eyebrow" id="heroHeading">Grand Total Expense</span>
+            <button id="clearCardFilterBtn" class="chip-clear hidden" type="button">Show all cards</button>
+          </div>
+          <div class="grand-total" id="grandTotal">₹0</div>
+          <p class="hero-meta" id="heroMeta">0 entries counted this month</p>
+
+          <div class="dues-box">
+            <div class="dues-row">
+              <div class="due-stat">
+                <span class="due-label">Total Bill</span>
+                <span class="due-value" id="totalDue">₹0</span>
+              </div>
+              <div class="due-stat">
+                <span class="due-label">Already Paid</span>
+                <span class="due-value paid" id="totalPaid">₹0</span>
+              </div>
+              <div class="due-stat">
+                <span class="due-label">Still Left</span>
+                <span class="due-value left" id="totalLeft">₹0</span>
+              </div>
             </div>
-            <div class="due-stat">
-              <span class="due-label">Already Paid</span>
-              <span class="due-value paid" id="totalPaid">₹0</span>
-            </div>
-            <div class="due-stat">
-              <span class="due-label">Still Left</span>
-              <span class="due-value left" id="totalLeft">₹0</span>
+            <div class="progress-track" aria-hidden="true">
+              <div class="progress-fill" id="paidProgress"></div>
             </div>
           </div>
-          <div class="progress-track" aria-hidden="true">
-            <div class="progress-fill" id="paidProgress"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Card-by-Card Strip -->
-      <div class="section-header">
-        <h2 class="section-title">Cards &amp; UPI</h2>
-        <span class="section-hint">Tap a card to filter</span>
-      </div>
-      <div class="card-strip" id="cardStrip"></div>
-    </section>
-
-    <!-- 2. Category-Wise View -->
-    <section class="section" aria-labelledby="categoryHeading">
-      <div class="section-header">
-        <h2 class="section-title" id="categoryHeading">Where the Money Went</h2>
-        <span class="section-hint">Tap to drill down</span>
-      </div>
-      <ul class="category-list" id="categoryList"></ul>
-    </section>
-
-    <!-- 3. Quick "Watch Out" Checks -->
-    <section class="section" aria-labelledby="watchOutHeading">
-      <div class="section-header">
-        <h2 class="section-title" id="watchOutHeading">Quick Watch Out Checks</h2>
-      </div>
-      <div class="watch-list">
-        <div class="watch-card" id="spikeCard">
-          <div class="watch-icon spike">↗</div>
-          <div class="watch-body">
-            <div class="watch-title">Biggest Spike</div>
-            <div class="watch-main" id="spikeMain">Calculating…</div>
-            <div class="watch-sub" id="spikeSub">Compared to last month</div>
-          </div>
         </div>
 
-        <div class="watch-card" id="chargesCard">
-          <div class="watch-icon charge">₹</div>
-          <div class="watch-body">
-            <div class="watch-title">Extra Charges</div>
-            <div class="watch-main" id="chargesMain">₹0</div>
-            <div class="watch-sub" id="chargesSub">Late fees, forex, fuel surcharge &amp; GST on fees</div>
-          </div>
+        <!-- Card-by-Card Strip -->
+        <div class="section-header">
+          <h2 class="section-title">Cards &amp; Bank</h2>
+          <span class="section-hint">Tap a card to filter</span>
         </div>
+        <div class="card-strip" id="cardStrip"></div>
+      </section>
 
-        <div class="watch-card" id="duplicateCard">
-          <div class="watch-icon dup">!</div>
-          <div class="watch-body">
-            <div class="watch-title">Duplicate Guard</div>
-            <div class="watch-main" id="dupMain">All clean</div>
-            <div class="watch-sub" id="dupSub">No overlapping Gmail / UPI entries found</div>
-            <div id="dupItems" class="dup-items"></div>
-          </div>
+      <!-- 2. Category-Wise View -->
+      <section class="section" aria-labelledby="categoryHeading">
+        <div class="section-header">
+          <h2 class="section-title" id="categoryHeading">Where the Money Went</h2>
+          <span class="section-hint">Tap to drill down</span>
         </div>
-      </div>
-    </section>
+        <ul class="category-list" id="categoryList"></ul>
+      </section>
 
-    <!-- 4. How It Updates Every Month -->
-    <section class="section" aria-labelledby="updateHeading">
-      <div class="section-header">
-        <h2 class="section-title" id="updateHeading">Monthly Update Steps</h2>
-      </div>
-      <div class="steps-card">
-        <div class="step-item">
-          <span class="step-num">1</span>
-          <div>
-            <strong>Pull statements from your Gmail ID</strong>
-            <p class="step-desc">Add or import this month's card bills and UPI entries.</p>
-          </div>
+      <!-- 3. Quick "Watch Out" Checks -->
+      <section class="section" aria-labelledby="watchOutHeading">
+        <div class="section-header">
+          <h2 class="section-title" id="watchOutHeading">Quick Watch Out Checks</h2>
         </div>
-        <div class="step-item">
-          <span class="step-num">2</span>
-          <div>
-            <strong>Check quick total matches your bank bills</strong>
-            <p class="step-desc" id="step2Status">All entries tagged and ready.</p>
+        <div class="watch-list">
+          <div class="watch-card" id="spikeCard">
+            <div class="watch-icon spike">↗</div>
+            <div class="watch-body">
+              <div class="watch-title">Biggest Spike</div>
+              <div class="watch-main" id="spikeMain">Calculating…</div>
+              <div class="watch-sub" id="spikeSub">Compared to last month</div>
+            </div>
           </div>
-        </div>
-        <div class="step-item">
-          <span class="step-num">3</span>
-          <div>
-            <strong>Open combined view</strong>
-            <p class="step-desc">Review Total Expense, Category Wise, and Next Due above.</p>
-          </div>
-        </div>
 
-        <div class="gmail-box" id="gmailBox">
+          <div class="watch-card" id="chargesCard">
+            <div class="watch-icon charge">₹</div>
+            <div class="watch-body">
+              <div class="watch-title">Extra Charges</div>
+              <div class="watch-main" id="chargesMain">₹0</div>
+              <div class="watch-sub" id="chargesSub">Late fees, forex, fuel surcharge &amp; GST on fees</div>
+            </div>
+          </div>
+
+          <div class="watch-card" id="duplicateCard">
+            <div class="watch-icon dup">!</div>
+            <div class="watch-body">
+              <div class="watch-title">Duplicate Guard</div>
+              <div class="watch-main" id="dupMain">All clean</div>
+              <div class="watch-sub" id="dupSub">No overlapping entries found</div>
+              <div id="dupItems" class="dup-items"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Monthly Steps -->
+      <section class="section" aria-labelledby="updateHeading">
+        <div class="section-header">
+          <h2 class="section-title" id="updateHeading">Monthly Update Steps</h2>
+        </div>
+        <div class="steps-card">
+          <div class="step-item">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Fetch PDF statements from Gmail</strong>
+              <p class="step-desc">Pull real Credit Card &amp; Bank statements into month-wise folders (no alerts).</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Choose &amp; analyze locally</strong>
+              <p class="step-desc" id="step2Status">All entries tagged and clean.</p>
+            </div>
+          </div>
+          <div class="step-item">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Review combined view</strong>
+              <p class="step-desc">Check Total Expense, Category Wise, and Next Due above.</p>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="goToStatementsBtn" class="btn-primary" type="button">Open Statements</button>
+            <button id="openAddModalBtn" class="btn-secondary" type="button">+ Add Entry</button>
+          </div>
+          <div class="action-row" style="margin-top:8px;">
+            <button id="importBtn" class="btn-secondary" type="button">Import JSON/CSV</button>
+            <input id="importFileInput" type="file" accept=".json,.csv" class="hidden" />
+          </div>
+          <div class="secondary-actions">
+            <button id="markAllPaidBtn" class="text-btn" type="button">Mark filtered bill paid</button>
+            <button id="resetDemoBtn" class="text-btn muted" type="button">Reset sample data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: STATEMENTS ==================== -->
+    <main id="statementsView" class="hidden">
+      <!-- Gmail Statements Fetch Card -->
+      <section class="section">
+        <div class="gmail-box">
           <div class="gmail-box-header">
-            <strong>Gmail Auto-Check (Read-Only)</strong>
+            <strong>Gmail Statements Fetch (PDF Only)</strong>
             <span class="gmail-status" id="gmailStatus">Not connected</span>
           </div>
+          <p class="gmail-help" style="margin:0 0 8px;">
+            Fetches only Credit Card &amp; Bank statements with PDF attachments. Daily alerts &amp; OTPs are ignored.
+          </p>
+
           <div id="gmailConfigRow" class="gmail-config">
             <input id="gmailClientIdInput" type="text" placeholder="Paste Google OAuth Client ID once" />
             <button id="saveClientIdBtn" class="btn-mini" type="button">Save</button>
           </div>
+
+          <div id="gmailFetchControls" class="hidden">
+            <div class="field-row" style="margin-bottom:8px;">
+              <label class="field">
+                <span>Date Range</span>
+                <select id="fetchRangeSelect">
+                  <option value="1">Last 1 month</option>
+                  <option value="3" selected>Last 3 months</option>
+                  <option value="6">Last 6 months</option>
+                  <option value="custom">Custom range</option>
+                </select>
+              </label>
+              <label class="field" id="fetchActionSpacer">
+                <span>&nbsp;</span>
+                <button id="fetchStatementsBtn" class="btn-primary" type="button" style="width:100%;">Fetch Statements</button>
+              </label>
+            </div>
+
+            <div id="customRangeRow" class="field-row hidden" style="margin-bottom:8px;">
+              <label class="field">
+                <span>From</span>
+                <input id="fetchFromInput" type="date" />
+              </label>
+              <label class="field">
+                <span>To</span>
+                <input id="fetchToInput" type="date" />
+              </label>
+            </div>
+          </div>
+
           <div class="gmail-actions">
             <button id="connectGmailBtn" class="btn-google" type="button">Sign in with Gmail</button>
-            <button id="scanGmailBtn" class="btn-primary hidden" type="button">Scan This Month</button>
-            <button id="disconnectGmailBtn" class="text-btn muted hidden" type="button">Disconnect</button>
+            <button id="disconnectGmailBtn" class="text-btn muted hidden" type="button">Disconnect Gmail</button>
           </div>
           <p class="gmail-help" id="gmailHelpText">
-            Needs a free Google Cloud OAuth Client ID with <code>https://vikasanalyst.github.io</code> as an Authorized JavaScript Origin.
+            Client ID stays on this device. Origin: <code>https://vikasanalyst.github.io</code>
           </p>
         </div>
+      </section>
 
-        <div class="action-row">
-          <button id="openAddModalBtn" class="btn-primary" type="button">+ Add Entry</button>
-          <button id="importBtn" class="btn-secondary" type="button">Import JSON/CSV</button>
-          <input id="importFileInput" type="file" accept=".json,.csv" class="hidden" />
+      <!-- Import / Export Backup Card -->
+      <section class="section">
+        <div class="io-card">
+          <div class="io-header">
+            <strong>Import &amp; Export</strong>
+            <span class="storage-meter" id="storageMeter">0 PDFs saved · 0 KB</span>
+          </div>
+          <div class="io-actions">
+            <button id="importPdfBtn" class="btn-secondary" type="button">+ Import PDF</button>
+            <button id="importZipBtn" class="btn-secondary" type="button">Import ZIP</button>
+            <button id="exportAllZipBtn" class="btn-primary" type="button">Export All ZIP</button>
+          </div>
+          <p class="gmail-help" style="margin-top:8px;">
+            Import PDF adds into <strong id="importTargetMonthLabel">Dec 2026</strong>. ZIP backup includes month folders, saved PDFs, and your summary.
+          </p>
+          <input id="importPdfInput" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
+          <input id="importZipInput" type="file" accept=".zip,application/zip" class="hidden" />
         </div>
-        <div class="secondary-actions">
-          <button id="markAllPaidBtn" class="text-btn" type="button">Mark filtered bill paid</button>
-          <button id="resetDemoBtn" class="text-btn muted" type="button">Reset sample data</button>
+      </section>
+
+      <!-- Bulk Selection Action Bar -->
+      <section class="bulk-bar hidden" id="bulkBar">
+        <div class="bulk-info"><strong id="bulkCount">0</strong> selected</div>
+        <div class="bulk-actions">
+          <button id="bulkSaveBtn" class="btn-mini" type="button">Save PDFs</button>
+          <button id="bulkZipBtn" class="btn-mini secondary" type="button">Download ZIP</button>
+          <button id="bulkAnalyzeBtn" class="btn-mini primary" type="button">Analyze</button>
+          <button id="bulkClearBtn" class="text-btn muted" type="button">Clear</button>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <!-- Month-Wise Statement Folders -->
+      <section class="section" aria-labelledby="foldersHeading">
+        <div class="section-header">
+          <h2 class="section-title" id="foldersHeading">Month-Wise Folders</h2>
+          <span class="section-hint">Select PDFs to save, zip or analyze</span>
+        </div>
+        <div id="foldersContainer" class="folders-list"></div>
+      </section>
+    </main>
 
     <footer class="footer">
-      All data stays on this device (localStorage). Simple HTML, CSS &amp; JS.
+      All data &amp; PDFs stay on this device (IndexedDB + localStorage). Simple HTML, CSS &amp; JS.
     </footer>
   </div>
 
@@ -207,8 +302,8 @@
         <label class="field">
           <span>Source</span>
           <select id="entrySource">
-            <option value="Gmail Statement">Gmail Statement</option>
-            <option value="UPI / Manual">UPI / Manual</option>
+            <option value="PDF Statement">PDF Statement</option>
+            <option value="Manual / UPI">Manual / UPI</option>
           </select>
         </label>
         <div class="action-row">
@@ -216,6 +311,23 @@
           <button type="button" id="cancelAddModalBtn" class="btn-secondary">Cancel</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Local PDF Analyzer Modal -->
+  <div class="modal-backdrop hidden" id="analyzeModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="analyzeModalTitle">
+    <div class="modal modal-tall">
+      <div class="modal-header">
+        <h3 id="analyzeModalTitle">Analyze Statements Locally</h3>
+        <button id="closeAnalyzeModalBtn" class="icon-btn" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="analyzeBody" class="analyze-body"></div>
+      <div id="analyzeFooter" class="analyze-footer hidden">
+        <div class="action-row">
+          <button id="commitAnalyzeBtn" class="btn-primary" type="button">Add Selected to Summary</button>
+          <button id="cancelAnalyzeBtn" class="btn-secondary" type="button">Cancel</button>
+        </div>
+      </div>
     </div>
   </div>
 
