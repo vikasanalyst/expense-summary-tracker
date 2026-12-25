@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Final Summary View — My Expenses</title>
+  <title>Expense Summary — Statements &amp; AI</title>
   <link rel="stylesheet" href="styles.css" />
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 </head>
@@ -14,208 +13,106 @@
     <!-- Top Header -->
     <header class="top-bar">
       <div>
-        <h1 class="app-title">My Expense Summary</h1>
-        <p class="app-subtitle" id="activeFilterLabel">All cards &amp; UPI combined</p>
+        <h1 class="app-title">My Expenses</h1>
+        <p class="app-subtitle" id="activeFilterLabel">All statements combined</p>
       </div>
-      <div class="month-switcher" aria-label="Select month">
-        <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="Previous month">&#8249;</button>
-        <span id="currentMonthLabel" class="month-label">Dec 2026</span>
-        <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="Next month">&#8250;</button>
+      <div class="header-right">
+        <button id="headerRefreshBtn" class="refresh-pill" type="button" title="Refresh Gmail &amp; Sheet">
+          &#x21bb; Refresh
+        </button>
       </div>
     </header>
 
-    <!-- Main 2-Tab Navigation -->
-    <nav class="tab-bar" aria-label="View switcher">
+    <!-- Month Switcher -->
+    <div class="month-bar">
+      <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="Previous month">&#8249;</button>
+      <span id="currentMonthLabel" class="month-label">Dec 2026</span>
+      <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="Next month">&#8250;</button>
+    </div>
+
+    <!-- 3-Tab Navigation -->
+    <nav class="tab-bar" aria-label="Main views">
       <button type="button" class="tab-btn active" data-tab="summary" id="tabSummaryBtn">Summary</button>
       <button type="button" class="tab-btn" data-tab="statements" id="tabStatementsBtn">
         Statements <span class="tab-badge hidden" id="statementsCountBadge">0</span>
       </button>
+      <button type="button" class="tab-btn" data-tab="setup" id="tabSetupBtn">Rules &amp; Setup</button>
     </nav>
+
+    <!-- Global Status Banner -->
+    <div id="statusBanner" class="status-banner hidden"></div>
 
     <!-- ==================== TAB 1: SUMMARY ==================== -->
     <main id="summaryView">
-      <!-- 1. One Master Home Screen -->
-      <section class="section" aria-labelledby="heroHeading">
+      <section class="section">
         <div class="hero-card">
           <div class="hero-top">
-            <span class="eyebrow" id="heroHeading">Grand Total Expense</span>
-            <button id="clearCardFilterBtn" class="chip-clear hidden" type="button">Show all cards</button>
+            <span class="eyebrow">Total Spent</span>
+            <button id="clearCardFilterBtn" class="chip-clear hidden" type="button">Show all</button>
           </div>
           <div class="grand-total" id="grandTotal">₹0</div>
-          <p class="hero-meta" id="heroMeta">0 entries counted this month</p>
+          <p class="hero-meta" id="heroMeta">No statements analyzed for this month yet.</p>
 
-          <div class="dues-box">
-            <div class="dues-row">
-              <div class="due-stat">
-                <span class="due-label">Total Bill</span>
-                <span class="due-value" id="totalDue">₹0</span>
-              </div>
-              <div class="due-stat">
-                <span class="due-label">Already Paid</span>
-                <span class="due-value paid" id="totalPaid">₹0</span>
-              </div>
-              <div class="due-stat">
-                <span class="due-label">Still Left</span>
-                <span class="due-value left" id="totalLeft">₹0</span>
-              </div>
-            </div>
-            <div class="progress-track" aria-hidden="true">
-              <div class="progress-fill" id="paidProgress"></div>
-            </div>
+          <div class="hero-footer-row">
+            <span class="hero-pill" id="chargesPill">Extra charges: ₹0</span>
+            <a id="openSheetLink" class="hero-pill link hidden" href="#" target="_blank" rel="noopener noreferrer">Open Google Sheet ↗</a>
           </div>
         </div>
 
-        <!-- Card-by-Card Strip -->
+        <!-- Card / Bank Filter Strip -->
         <div class="section-header">
-          <h2 class="section-title">Cards &amp; Bank</h2>
-          <span class="section-hint">Tap a card to filter</span>
+          <h2 class="section-title">By Card &amp; Bank</h2>
+          <span class="section-hint">Tap to filter</span>
         </div>
         <div class="card-strip" id="cardStrip"></div>
       </section>
 
-      <!-- 2. Category-Wise View -->
-      <section class="section" aria-labelledby="categoryHeading">
+      <!-- Duplicate Guard (only shows when duplicates exist) -->
+      <section class="section hidden" id="duplicateSection">
+        <div class="watch-card">
+          <div class="watch-icon dup">!</div>
+          <div class="watch-body">
+            <div class="watch-title">Duplicate Check</div>
+            <div class="watch-main" id="dupMain">0 duplicates</div>
+            <div id="dupItems" class="dup-items"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Category-Wise Breakdown -->
+      <section class="section">
         <div class="section-header">
-          <h2 class="section-title" id="categoryHeading">Where the Money Went</h2>
-          <span class="section-hint">Tap to drill down</span>
+          <h2 class="section-title">Where I Spent</h2>
+          <span class="section-hint">Tap to see &amp; fix categories</span>
         </div>
         <ul class="category-list" id="categoryList"></ul>
       </section>
 
-      <!-- 3. Quick "Watch Out" Checks -->
-      <section class="section" aria-labelledby="watchOutHeading">
-        <div class="section-header">
-          <h2 class="section-title" id="watchOutHeading">Quick Watch Out Checks</h2>
-        </div>
-        <div class="watch-list">
-          <div class="watch-card" id="spikeCard">
-            <div class="watch-icon spike">↗</div>
-            <div class="watch-body">
-              <div class="watch-title">Biggest Spike</div>
-              <div class="watch-main" id="spikeMain">Calculating…</div>
-              <div class="watch-sub" id="spikeSub">Compared to last month</div>
-            </div>
-          </div>
-
-          <div class="watch-card" id="chargesCard">
-            <div class="watch-icon charge">₹</div>
-            <div class="watch-body">
-              <div class="watch-title">Extra Charges</div>
-              <div class="watch-main" id="chargesMain">₹0</div>
-              <div class="watch-sub" id="chargesSub">Late fees, forex, fuel surcharge &amp; GST on fees</div>
-            </div>
-          </div>
-
-          <div class="watch-card" id="duplicateCard">
-            <div class="watch-icon dup">!</div>
-            <div class="watch-body">
-              <div class="watch-title">Duplicate Guard</div>
-              <div class="watch-main" id="dupMain">All clean</div>
-              <div class="watch-sub" id="dupSub">No overlapping entries found</div>
-              <div id="dupItems" class="dup-items"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. Monthly Steps -->
-      <section class="section" aria-labelledby="updateHeading">
-        <div class="section-header">
-          <h2 class="section-title" id="updateHeading">Monthly Update Steps</h2>
-        </div>
-        <div class="steps-card">
-          <div class="step-item">
-            <span class="step-num">1</span>
-            <div>
-              <strong>Fetch PDF statements from Gmail</strong>
-              <p class="step-desc">Pull real Credit Card &amp; Bank statements into month-wise folders (no alerts).</p>
-            </div>
-          </div>
-          <div class="step-item">
-            <span class="step-num">2</span>
-            <div>
-              <strong>Choose &amp; analyze locally</strong>
-              <p class="step-desc" id="step2Status">All entries tagged and clean.</p>
-            </div>
-          </div>
-          <div class="step-item">
-            <span class="step-num">3</span>
-            <div>
-              <strong>Review combined view</strong>
-              <p class="step-desc">Check Total Expense, Category Wise, and Next Due above.</p>
-            </div>
-          </div>
-
-          <div class="action-row">
-            <button id="goToStatementsBtn" class="btn-primary" type="button">Open Statements</button>
-            <button id="openAddModalBtn" class="btn-secondary" type="button">+ Add Entry</button>
-          </div>
-          <div class="action-row" style="margin-top:8px;">
-            <button id="importBtn" class="btn-secondary" type="button">Import JSON/CSV</button>
-            <input id="importFileInput" type="file" accept=".json,.csv" class="hidden" />
-          </div>
-          <div class="secondary-actions">
-            <button id="markAllPaidBtn" class="text-btn" type="button">Mark filtered bill paid</button>
-            <button id="resetDemoBtn" class="text-btn muted" type="button">Reset sample data</button>
-          </div>
+      <!-- Quick Sync Actions -->
+      <section class="section">
+        <div class="action-row">
+          <button id="exportSummarySheetBtn" class="btn-primary" type="button">Export Month to Sheet</button>
+          <button id="goToStatementsBtn" class="btn-secondary" type="button">Open Statements</button>
         </div>
       </section>
     </main>
 
     <!-- ==================== TAB 2: STATEMENTS ==================== -->
     <main id="statementsView" class="hidden">
-      <!-- Gmail Statements Fetch Card -->
+      <!-- Refresh Status Card -->
       <section class="section">
-        <div class="gmail-box">
-          <div class="gmail-box-header">
-            <strong>Gmail Statements Fetch (PDF Only)</strong>
-            <span class="gmail-status" id="gmailStatus">Not connected</span>
+        <div class="io-card">
+          <div class="io-header">
+            <strong>Gmail Statement Sync</strong>
+            <span class="gmail-status" id="bridgeStatusBadge">Not connected</span>
           </div>
-          <p class="gmail-help" style="margin:0 0 8px;">
-            Fetches only Credit Card &amp; Bank statements with PDF attachments. Daily alerts &amp; OTPs are ignored.
+          <p class="gmail-help" id="refreshStatusText" style="margin:0 0 10px;">
+            Connect your Google Apps Script URL in <strong>Rules &amp; Setup</strong> for one-time login &amp; auto refresh.
           </p>
-
-          <div id="gmailConfigRow" class="gmail-config">
-            <input id="gmailClientIdInput" type="text" placeholder="Paste Google OAuth Client ID once" />
-            <button id="saveClientIdBtn" class="btn-mini" type="button">Save</button>
+          <div class="action-row">
+            <button id="refreshStatementsBtn" class="btn-primary" type="button">&#x21bb; Refresh &amp; Find Missing</button>
+            <button id="openSetupBtn" class="btn-secondary" type="button">Setup</button>
           </div>
-
-          <div id="gmailFetchControls" class="hidden">
-            <div class="field-row" style="margin-bottom:8px;">
-              <label class="field">
-                <span>Date Range</span>
-                <select id="fetchRangeSelect">
-                  <option value="1">Last 1 month</option>
-                  <option value="3" selected>Last 3 months</option>
-                  <option value="6">Last 6 months</option>
-                  <option value="custom">Custom range</option>
-                </select>
-              </label>
-              <label class="field" id="fetchActionSpacer">
-                <span>&nbsp;</span>
-                <button id="fetchStatementsBtn" class="btn-primary" type="button" style="width:100%;">Fetch Statements</button>
-              </label>
-            </div>
-
-            <div id="customRangeRow" class="field-row hidden" style="margin-bottom:8px;">
-              <label class="field">
-                <span>From</span>
-                <input id="fetchFromInput" type="date" />
-              </label>
-              <label class="field">
-                <span>To</span>
-                <input id="fetchToInput" type="date" />
-              </label>
-            </div>
-          </div>
-
-          <div class="gmail-actions">
-            <button id="connectGmailBtn" class="btn-google" type="button">Sign in with Gmail</button>
-            <button id="disconnectGmailBtn" class="text-btn muted hidden" type="button">Disconnect Gmail</button>
-          </div>
-          <p class="gmail-help" id="gmailHelpText">
-            Client ID stays on this device. Origin: <code>https://vikasanalyst.github.io</code>
-          </p>
         </div>
       </section>
 
@@ -224,15 +121,15 @@
         <div class="io-card">
           <div class="io-header">
             <strong>Import &amp; Export</strong>
-            <span class="storage-meter" id="storageMeter">0 PDFs saved · 0 KB</span>
+            <span class="storage-meter" id="storageMeter">0 PDFs · 0 KB</span>
           </div>
           <div class="io-actions">
             <button id="importPdfBtn" class="btn-secondary" type="button">+ Import PDF</button>
             <button id="importZipBtn" class="btn-secondary" type="button">Import ZIP</button>
-            <button id="exportAllZipBtn" class="btn-primary" type="button">Export All ZIP</button>
+            <button id="exportAllZipBtn" class="btn-primary" type="button">Export ZIP</button>
           </div>
           <p class="gmail-help" style="margin-top:8px;">
-            Import PDF adds into <strong id="importTargetMonthLabel">Dec 2026</strong>. ZIP backup includes month folders, saved PDFs, and your summary.
+            Manual PDF import saves into <strong id="importTargetMonthLabel">Dec 2026</strong>.
           </p>
           <input id="importPdfInput" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
           <input id="importZipInput" type="file" accept=".zip,application/zip" class="hidden" />
@@ -247,93 +144,114 @@
             <span class="storage-meter" id="pwCountLabel">0 saved</span>
           </div>
           <p class="gmail-help" style="margin:0 0 8px;">
-            Stored only on this device. When analyzing a locked PDF, all saved passwords are tried automatically.
+            Saved only on this device. All passwords are tried automatically when analyzing locked PDFs.
           </p>
-          <div class="gmail-config">
-            <input id="newPdfPasswordInput" type="password" placeholder="Add a PDF password (e.g. ABCD1508)" />
+          <div class="inline-form">
+            <input id="newPdfPasswordInput" type="password" placeholder="Add a PDF password" />
             <button id="addPdfPasswordBtn" class="btn-mini primary" type="button">Add</button>
           </div>
-          <div class="secondary-actions" style="margin-top:4px;">
+          <div class="secondary-actions">
             <button id="togglePwListBtn" class="text-btn" type="button">Show saved passwords</button>
             <button id="clearAllPwBtn" class="text-btn danger hidden" type="button">Clear all</button>
           </div>
-          <div id="savedPwList" class="pw-list hidden"></div>
+          <div id="savedPwList" class="item-stack hidden"></div>
         </div>
       </section>
 
-      <!-- Bulk Selection Action Bar -->
+      <!-- Bulk Action Bar -->
       <section class="bulk-bar hidden" id="bulkBar">
         <div class="bulk-info"><strong id="bulkCount">0</strong> selected</div>
         <div class="bulk-actions">
           <button id="bulkSaveBtn" class="btn-mini" type="button">Save PDFs</button>
-          <button id="bulkZipBtn" class="btn-mini secondary" type="button">Download ZIP</button>
+          <button id="bulkZipBtn" class="btn-mini secondary" type="button">ZIP</button>
           <button id="bulkAnalyzeBtn" class="btn-mini primary" type="button">Analyze</button>
           <button id="bulkClearBtn" class="text-btn muted" type="button">Clear</button>
         </div>
       </section>
 
-      <!-- Month-Wise Statement Folders -->
-      <section class="section" aria-labelledby="foldersHeading">
+      <!-- Month-Wise Folders -->
+      <section class="section">
         <div class="section-header">
-          <h2 class="section-title" id="foldersHeading">Month-Wise Folders</h2>
+          <h2 class="section-title">Month-Wise Folders</h2>
           <span class="section-hint">Select PDFs to save, zip or analyze</span>
         </div>
         <div id="foldersContainer" class="folders-list"></div>
       </section>
     </main>
 
-    <footer class="footer">
-      All data &amp; PDFs stay on this device (IndexedDB + localStorage). Simple HTML, CSS &amp; JS.
-    </footer>
-  </div>
+    <!-- ==================== TAB 3: RULES & SETUP ==================== -->
+    <main id="setupView" class="hidden">
+      <!-- Apps Script Bridge Setup -->
+      <section class="section">
+        <div class="io-card">
+          <div class="io-header">
+            <strong>1. Login-Once Bridge (Google Apps Script)</strong>
+            <span class="gmail-status" id="setupConnBadge">Not connected</span>
+          </div>
+          <p class="gmail-help" style="margin:0 0 10px;">
+            Deploy <code>apps-script/Code.gs</code> once on <code>script.google.com</code> (Execute as: Me, Access: Anyone).
+            This keeps Gmail + Google Sheets connected permanently without repeated sign-ins.
+          </p>
+          <div class="form-stack">
+            <label class="field">
+              <span>Apps Script Web App URL (ends in /exec)</span>
+              <input id="bridgeUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+            </label>
+            <label class="field">
+              <span>Bridge Secret (optional, if set in Script Properties)</span>
+              <input id="bridgeSecretInput" type="password" placeholder="Optional passphrase" />
+            </label>
+            <label class="field">
+              <span>Gemini API Key (for AI categorization)</span>
+              <input id="geminiKeyInput" type="password" placeholder="Paste free key from aistudio.google.com/apikey" />
+            </label>
+            <div class="action-row">
+              <button id="saveBridgeBtn" class="btn-primary" type="button">Save &amp; Test Connection</button>
+              <button id="syncFromSheetBtn" class="btn-secondary" type="button">Load from Sheet</button>
+            </div>
+            <p class="gmail-help" id="bridgeTestResult" style="margin:0;"></p>
+          </div>
+        </div>
+      </section>
 
-  <!-- Add Entry Modal -->
-  <div class="modal-backdrop hidden" id="addModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 id="addModalTitle">Add Expense</h3>
-        <button id="closeAddModalBtn" class="icon-btn" type="button" aria-label="Close">&times;</button>
-      </div>
-      <form id="addEntryForm" class="form-stack">
-        <label class="field">
-          <span>Card / Payment</span>
-          <select id="entryCard" required></select>
-        </label>
-        <label class="field">
-          <span>Category</span>
-          <select id="entryCategory" required></select>
-        </label>
-        <label class="field">
-          <span>Merchant / Description</span>
-          <input id="entryMerchant" type="text" placeholder="e.g. BigBasket, Swiggy, IndianOil" required />
-        </label>
-        <div class="field-row">
-          <label class="field">
-            <span>Amount (₹)</span>
-            <input id="entryAmount" type="number" min="1" step="0.01" placeholder="500" required />
-          </label>
-          <label class="field">
-            <span>Date</span>
-            <input id="entryDate" type="date" required />
-          </label>
+      <!-- Bank & Card Search Rules -->
+      <section class="section">
+        <div class="io-card">
+          <div class="io-header">
+            <strong>2. Exact Statement Search Rules</strong>
+            <button id="saveRulesBtn" class="btn-mini primary" type="button">Save Rules</button>
+          </div>
+          <p class="gmail-help" style="margin:0 0 10px;">
+            Exact Gmail queries run on every <strong>Refresh</strong> to fetch only real month-end statements.
+          </p>
+          <div id="rulesList" class="item-stack"></div>
+          <button id="addRuleBtn" class="btn-secondary" type="button" style="width:100%;margin-top:10px;">+ Add Bank / Card Rule</button>
         </div>
-        <label class="checkbox-row">
-          <input id="entryIsCharge" type="checkbox" />
-          <span>Extra charge (late fee, forex, fuel surcharge, GST)</span>
-        </label>
-        <label class="field">
-          <span>Source</span>
-          <select id="entrySource">
-            <option value="PDF Statement">PDF Statement</option>
-            <option value="Manual / UPI">Manual / UPI</option>
-          </select>
-        </label>
-        <div class="action-row">
-          <button type="submit" class="btn-primary">Save Entry</button>
-          <button type="button" id="cancelAddModalBtn" class="btn-secondary">Cancel</button>
+      </section>
+
+      <!-- Learned Categories Memory -->
+      <section class="section">
+        <div class="io-card">
+          <div class="io-header">
+            <strong>3. Learned Categories Memory</strong>
+            <span class="storage-meter" id="learnedCountLabel">0 merchants</span>
+          </div>
+          <p class="gmail-help" style="margin:0 0 10px;">
+            Whenever you fix a merchant's category, it is saved here and reused automatically before AI runs.
+          </p>
+          <div class="inline-form" style="margin-bottom:8px;">
+            <input id="learnedMerchantInput" type="text" placeholder="Merchant (e.g. Swiggy)" />
+            <select id="learnedCategorySelect"></select>
+            <button id="addLearnedBtn" class="btn-mini primary" type="button">Save</button>
+          </div>
+          <div id="learnedList" class="item-stack"></div>
         </div>
-      </form>
-    </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      PDFs stay locally in IndexedDB. Analyzed totals sync to your Google Sheet.
+    </footer>
   </div>
 
   <!-- Local PDF Analyzer Modal -->
@@ -346,7 +264,7 @@
       <div id="analyzeBody" class="analyze-body"></div>
       <div id="analyzeFooter" class="analyze-footer hidden">
         <div class="action-row">
-          <button id="commitAnalyzeBtn" class="btn-primary" type="button">Add Selected to Summary</button>
+          <button id="commitAnalyzeBtn" class="btn-primary" type="button">Save &amp; Export to Sheet</button>
           <button id="cancelAnalyzeBtn" class="btn-secondary" type="button">Cancel</button>
         </div>
       </div>
