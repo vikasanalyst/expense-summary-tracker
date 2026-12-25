@@ -41,60 +41,76 @@ const CATEGORIES = [
 
 const DEFAULT_RULES = [
   {
-    id: "hdfc_cc",
+    id: "hdfc_swiggy_cc",
     bank: "HDFC",
     type: "credit_card",
     enabled: true,
-    query: 'has:attachment filename:pdf (from:hdfcbank.net OR from:hdfcbank.com) ("Credit Card" OR "e-statement" OR statement)'
+    passwordFormat: "First 4 letters of name + DDMM of DOB (or last 4 card digits)",
+    query: 'has:attachment filename:pdf from:Emailstatements.cards@hdfcbank.bank.in statement'
   },
   {
     id: "hdfc_bank",
     bank: "HDFC",
     type: "bank_account",
     enabled: true,
-    query: 'has:attachment filename:pdf (from:hdfcbank.net OR from:hdfcbank.com) ("Account Statement" OR "Email Statement") -"Credit Card"'
-  },
-  {
-    id: "idfc_cc",
-    bank: "IDFC First",
-    type: "credit_card",
-    enabled: true,
-    query: 'has:attachment filename:pdf (from:idfcfirstbank.com OR idfc) ("Credit Card" OR statement)'
+    passwordFormat: "Customer ID",
+    query: 'has:attachment filename:pdf (from:hdfcbank.bank.in OR from:hdfcbank.net) ("Account Statement" OR "Email Statement") -from:Emailstatements.cards@hdfcbank.bank.in'
   },
   {
     id: "icici_cc",
     bank: "ICICI",
     type: "credit_card",
     enabled: true,
-    query: 'has:attachment filename:pdf (from:icicibank.com OR icici) ("Credit Card" OR "e-statement" OR statement)'
+    passwordFormat: "First 4 letters of name (lowercase) + DDMM of DOB",
+    query: 'has:attachment filename:pdf from:credit_cards@icici.bank.in "Credit Card Statement"'
+  },
+  {
+    id: "icici_bank",
+    bank: "ICICI",
+    type: "bank_account",
+    enabled: true,
+    passwordFormat: "First 4 letters of name (lowercase) + DDMM of DOB",
+    query: 'has:attachment filename:pdf from:estatement@icici.bank.in "ICICI Bank Statement"'
+  },
+  {
+    id: "pnb_bank",
+    bank: "PNB",
+    type: "bank_account",
+    enabled: true,
+    passwordFormat: "9-digit Customer ID (leading 0 if shorter; last 4 digits shown in subject)",
+    query: 'has:attachment filename:pdf from:pnbmail.bank.in "PNB Account Statement"'
   },
   {
     id: "axis_cc",
     bank: "Axis",
     type: "credit_card",
     enabled: true,
-    query: 'has:attachment filename:pdf (from:axisbank.com OR axis) ("Credit Card" OR statement)'
+    passwordFormat: "First 4 letters of name (UPPERCASE) + DDMM of DOB (or last 4 card digits)",
+    query: 'has:attachment filename:pdf from:cc.statements@axis.bank.in "Credit Card Statement"'
+  },
+  {
+    id: "idfc_cc",
+    bank: "IDFC First",
+    type: "credit_card",
+    enabled: true,
+    passwordFormat: "DOB in DDMM format (no slash)",
+    query: 'has:attachment filename:pdf from:statement@idfcfirst.bank.in "Credit Card Statement"'
   },
   {
     id: "indusind_cc",
     bank: "IndusInd",
     type: "credit_card",
     enabled: true,
-    query: 'has:attachment filename:pdf (from:indusind.com OR indusind) ("Credit Card" OR statement)'
-  },
-  {
-    id: "pnb_cc",
-    bank: "PNB",
-    type: "credit_card",
-    enabled: true,
-    query: 'has:attachment filename:pdf (from:pnb.co.in OR "punjab national") (statement OR "Credit Card")'
+    passwordFormat: "First 4 letters of name (lowercase) + DDMM of DOB",
+    query: 'has:attachment filename:pdf from:creditcard.estatements@indusind.com "Credit Card statement"'
   },
   {
     id: "au_cc",
     bank: "AU Small Finance",
     type: "credit_card",
     enabled: true,
-    query: 'has:attachment filename:pdf (from:aubank.in OR "AU Small Finance" OR "AU Bank") (statement OR "Credit Card")'
+    passwordFormat: "First 4 letters of name + DDMM of DOB",
+    query: 'has:attachment filename:pdf (from:au.bank.in OR from:aubank.in) statement -from:cred.club'
   }
 ];
 
