@@ -1,7 +1,11 @@
 (() => {
   const STORAGE_KEY = "personal_expense_summary_v1";
   const GMAIL_CLIENT_ID_KEY = "expense_gmail_client_id_v1";
+  const PDF_PASSWORDS_KEY = "expense_pdf_passwords_v1";
   const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+
+  let openEmailIds = new Set();
+  let showSavedPasswords = false;
 
   const DB_NAME = "expense_statements_db_v1";
   const DB_STORE = "pdfs";
@@ -638,6 +642,11 @@
     const statusLabel = stmt.analyzed ? "Analyzed" : stmt.savedLocally ? "Saved" : "In Gmail";
     const statusClass = stmt.analyzed ? "analyzed" : stmt.savedLocally ? "saved" : "gmail";
     const checked = selectedStmtIds.has(stmt.id);
+    const hasEmailInfo = Boolean(stmt.subject || stmt.emailFrom || stmt.emailSnippet || stmt.gmailMessageId);
+    const isEmailOpen = openEmailIds.has(stmt.id);
+    const gmailLink = stmt.gmailMessageId
+      ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(stmt.gmailMessageId)}`
+      : "";
 
     el.innerHTML = `
       <div class="stmt-top">
@@ -654,10 +663,19 @@
       </div>
       <div class="stmt-actions">
         ${!stmt.savedLocally && stmt.gmailMessageId ? `<button type="button" class="btn-mini secondary" data-act="save">Save</button>` : ""}
+        ${hasEmailInfo ? `<button type="button" class="btn-mini secondary" data-act="email">${isEmailOpen ? "Hide Email" : "Email"}</button>` : ""}
         <button type="button" class="btn-mini secondary" data-act="download">Download PDF</button>
         <button type="button" class="btn-mini primary" data-act="analyze">Analyze</button>
         <button type="button" class="btn-mini danger" data-act="delete">Delete</button>
       </div>
+      ${hasEmailInfo && isEmailOpen ? `
+      <div class="email-details-box">
+        ${stmt.subject ? `<div class="email-details-row"><strong>Subject:</strong> ${escapeHtml(stmt.subject)}</div>` : ""}
+        ${stmt.emailFrom ? `<div class="email-details-row"><strong>From:</strong> ${escapeHtml(stmt.emailFrom)}</div>` : ""}
+        ${stmt.emailDate ? `<div class="email-details-row"><strong>Date:</strong> ${escapeHtml(stmt.emailDate)}</div>` : ""}
+        ${stmt.emailSnippet ? `<div class="email-snippet">${escapeHtml(stmt.emailSnippet)}</div>` : ""}
+        ${gmailLink ? `<a class="email-gmail-link" href="${gmailLink}" target="_blank" rel="noopener noreferrer">Open original email in Gmail ↗</a>` : ""}
+      </div>` : ""}
     `;
 
     el.querySelector(".stmt-check").addEventListener("change", (e) => {
@@ -674,6 +692,10 @@
           btn.textContent = "Saving…";
           await ensurePdfSavedLocally(stmt);
           renderStatements();
+        } else if (act === "email") {
+          if (openEmailIds.has(stmt.id)) openEmailIds.delete(stmt.id);
+          else openEmailIds.add(stmt.id);
+          renderStatements();
         } else if (act === "download") {
           btn.disabled = true;
           btn.textContent = "Preparing…";
@@ -687,6 +709,7 @@
             await deletePdfBlob(stmt.id).catch(() => {});
             state.statements = state.statements.filter((x) => x.id !== stmt.id);
             selectedStmtIds.delete(stmt.id);
+            openEmailIds.delete(stmt.id);
             saveState();
             renderStatements();
           }
@@ -847,6 +870,9 @@
             gmailMessageId: m.id,
             attachmentId: pdf.attachmentId,
             subject,
+            emailFrom: from,
+            emailDate: dateHeader,
+            emailSnippet: msg.snippet || "",
             bank: detectCard(combined),
             type: detectStatementType(combined),
             filename: pdf.filename,
@@ -1163,12 +1189,76 @@
     return { entries, creditsSkipped, paymentsSkipped };
   }
 
+  // --- Saved PDF Password List Helpers ---
+  function getSavedPasswords() {
+    try {
+      const raw = localStorage.getItem(PDF_PASSWORDS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter((p) => typeof p === "string" && p.length > 0);
+      }
+    } catch (_) {
+      // ignore corrupted storage
+    }
+    return [];
+  }
+
+  function savePasswords(list) {
+    localStorage.setItem(PDF_PASSWORDS_KEY, JSON.stringify(list));
+  }
+
+  function addSavedPassword(pw) {
+    const trimmed = String(pw || "").trim();
+    if (!trimmed) return false;
+    const list = getSavedPasswords();
+    if (!list.includes(trimmed)) {
+      list.push(trimmed);
+      savePasswords(list);
+      return true;
+    }
+    return false;
+  }
+
+  function renderSavedPasswords() {
+    const list = getSavedPasswords();
+    const countEl = document.getElementById("pwCountLabel");
+    const listEl = document.getElementById("savedPwList");
+    const toggleBtn = document.getElementById("togglePwListBtn");
+    const clearBtn = document.getElementById("clearAllPwBtn");
+
+    countEl.textContent = `${list.length} saved`;
+    clearBtn.classList.toggle("hidden", list.length === 0);
+    toggleBtn.textContent = showSavedPasswords ? "Hide saved passwords" : "Show saved passwords";
+    listEl.classList.toggle("hidden", !showSavedPasswords || list.length === 0);
+
+    listEl.innerHTML = "";
+    list.forEach((pw, idx) => {
+      const row = document.createElement("div");
+      row.className = "pw-row";
+      row.innerHTML = `
+        <span class="pw-value">${idx + 1}. ${escapeHtml(pw)}</span>
+        <button type="button" class="btn-mini danger">Remove</button>
+      `;
+      row.querySelector("button").addEventListener("click", () => {
+        const next = getSavedPasswords().filter((_, i) => i !== idx);
+        savePasswords(next);
+        renderSavedPasswords();
+      });
+      listEl.appendChild(row);
+    });
+  }
+
+  function isPasswordError(err) {
+    return Boolean(err && (err.name === "PasswordException" || /password/i.test(err.message || "")));
+  }
+
   function openAnalyzerForStatements(stmts) {
     analyzerSession = {
       stmts,
       entries: [],
       passwords: {},
       needsPassword: null,
+      unlockNotes: [],
       creditsSkipped: 0,
       paymentsSkipped: 0,
       errors: []
@@ -1186,7 +1276,10 @@
     analyzerSession.creditsSkipped = 0;
     analyzerSession.paymentsSkipped = 0;
     analyzerSession.errors = [];
+    analyzerSession.unlockNotes = [];
     analyzerSession.needsPassword = null;
+
+    const savedList = getSavedPasswords();
 
     for (const stmt of analyzerSession.stmts) {
       const blob = await ensurePdfSavedLocally(stmt);
@@ -1194,23 +1287,57 @@
         analyzerSession.errors.push(`Could not load "${stmt.filename}".`);
         continue;
       }
+
+      let lines = null;
+      const manualPw = analyzerSession.passwords[stmt.id];
+
+      // 1) Try with manual password (if provided) or no password first
       try {
-        const pw = analyzerSession.passwords[stmt.id] || "";
-        const lines = await extractLinesFromPdf(blob, pw);
-        const res = parseTransactionsFromLines(lines, stmt);
-        analyzerSession.entries.push(...res.entries);
-        analyzerSession.creditsSkipped += res.creditsSkipped;
-        analyzerSession.paymentsSkipped += res.paymentsSkipped;
+        lines = await extractLinesFromPdf(blob, manualPw || "");
       } catch (err) {
-        if (err && (err.name === "PasswordException" || /password/i.test(err.message || ""))) {
+        if (!isPasswordError(err)) {
+          analyzerSession.errors.push(`Could not read "${stmt.filename}": ${err.message || "Unknown error"}`);
+          continue;
+        }
+
+        // 2) Auto-try all saved passwords if we haven't failed a manual attempt
+        let unlocked = false;
+        if (!manualPw && savedList.length > 0) {
+          for (let i = 0; i < savedList.length; i++) {
+            const candidate = savedList[i];
+            body.innerHTML = `<div class="notice-box">Trying saved password ${i + 1} of ${savedList.length} for <strong>${escapeHtml(stmt.filename)}</strong>…</div>`;
+            try {
+              lines = await extractLinesFromPdf(blob, candidate);
+              analyzerSession.passwords[stmt.id] = candidate;
+              analyzerSession.unlockNotes.push(`Unlocked "${stmt.filename}" with saved password #${i + 1}.`);
+              unlocked = true;
+              break;
+            } catch (pwErr) {
+              if (!isPasswordError(pwErr)) {
+                analyzerSession.errors.push(`Could not read "${stmt.filename}": ${pwErr.message || "Unknown error"}`);
+                unlocked = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (!unlocked) {
           analyzerSession.needsPassword = {
             stmt,
-            wrongPassword: Boolean(analyzerSession.passwords[stmt.id])
+            wrongPassword: Boolean(manualPw),
+            triedCount: manualPw ? 0 : savedList.length
           };
           renderAnalyzerPasswordPrompt();
           return;
         }
-        analyzerSession.errors.push(`Could not read "${stmt.filename}": ${err.message || "Unknown error"}`);
+      }
+
+      if (lines) {
+        const res = parseTransactionsFromLines(lines, stmt);
+        analyzerSession.entries.push(...res.entries);
+        analyzerSession.creditsSkipped += res.creditsSkipped;
+        analyzerSession.paymentsSkipped += res.paymentsSkipped;
       }
     }
 
@@ -1218,25 +1345,40 @@
   }
 
   function renderAnalyzerPasswordPrompt() {
-    const { stmt, wrongPassword } = analyzerSession.needsPassword;
+    const { stmt, wrongPassword, triedCount } = analyzerSession.needsPassword;
     const body = document.getElementById("analyzeBody");
     document.getElementById("analyzeFooter").classList.add("hidden");
+
+    let msg = "Used only in memory on your device to unlock this PDF.";
+    if (wrongPassword) {
+      msg = "That password didn't open this PDF. Please try another one.";
+    } else if (triedCount > 0) {
+      msg = `Tried all ${triedCount} saved password${triedCount === 1 ? "" : "s"} — none opened this PDF. Enter the password below:`;
+    }
+
     body.innerHTML = `
       <div class="pw-prompt-box">
         <strong>Password needed for ${escapeHtml(stmt.filename)}</strong>
-        <p style="margin:0;font-size:0.8rem;color:var(--text);">
-          ${wrongPassword ? "That password didn't work. Please try again." : "Used only in memory on your device to unlock this PDF."}
-        </p>
+        <p style="margin:0;font-size:0.8rem;color:var(--text);">${msg}</p>
         <div class="pw-prompt-row">
           <input id="pdfPasswordInput" type="password" placeholder="Enter PDF password" />
           <button id="unlockPdfBtn" type="button" class="btn-mini primary">Unlock</button>
         </div>
+        <label class="checkbox-row" style="margin-top:8px;font-size:0.78rem;">
+          <input id="saveNewPwCheckbox" type="checkbox" checked />
+          <span>Save this password to my auto-try list</span>
+        </label>
       </div>
     `;
     const input = document.getElementById("pdfPasswordInput");
     input.focus();
     const submitPw = () => {
-      analyzerSession.passwords[stmt.id] = input.value;
+      const val = input.value;
+      if (document.getElementById("saveNewPwCheckbox").checked && val.trim()) {
+        addSavedPassword(val);
+        renderSavedPasswords();
+      }
+      analyzerSession.passwords[stmt.id] = val;
       runAnalyzerSession();
     };
     document.getElementById("unlockPdfBtn").addEventListener("click", submitPw);
@@ -1270,6 +1412,9 @@
       </div>
     `;
 
+    if (analyzerSession.unlockNotes && analyzerSession.unlockNotes.length > 0) {
+      html += `<div class="notice-box" style="background:var(--paid-soft);color:var(--paid);">${analyzerSession.unlockNotes.map(escapeHtml).join("<br/>")}</div>`;
+    }
     if (analyzerSession.creditsSkipped > 0 || analyzerSession.paymentsSkipped > 0) {
       html += `<div class="notice-box">Skipped ${analyzerSession.creditsSkipped} refund/credit line(s) and ${analyzerSession.paymentsSkipped} card bill payment transfer(s) to avoid double counting.</div>`;
     }
@@ -1554,7 +1699,37 @@
     alert(`Added ${toAdd.length} transaction${toAdd.length === 1 ? "" : "s"} to your Summary.`);
   });
 
+  // Saved PDF Passwords Controls
+  const addPwFromInput = () => {
+    const input = document.getElementById("newPdfPasswordInput");
+    const raw = input.value.trim();
+    if (!raw) return;
+    const added = addSavedPassword(raw);
+    input.value = "";
+    renderSavedPasswords();
+    if (!added) alert("That password is already in your list.");
+  };
+  document.getElementById("addPdfPasswordBtn").addEventListener("click", addPwFromInput);
+  document.getElementById("newPdfPasswordInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addPwFromInput();
+    }
+  });
+  document.getElementById("togglePwListBtn").addEventListener("click", () => {
+    showSavedPasswords = !showSavedPasswords;
+    renderSavedPasswords();
+  });
+  document.getElementById("clearAllPwBtn").addEventListener("click", () => {
+    if (confirm("Clear all saved PDF passwords from this device?")) {
+      savePasswords([]);
+      showSavedPasswords = false;
+      renderSavedPasswords();
+    }
+  });
+
   populateSelects();
   updateGmailUI();
+  renderSavedPasswords();
   renderSummary();
 })();

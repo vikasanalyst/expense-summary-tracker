@@ -954,6 +954,69 @@ body {
   flex-wrap: wrap;
 }
 
+.email-details-box {
+  margin-top: 8px;
+  margin-left: 28px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
+.email-details-row {
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
+.email-details-row strong {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.email-snippet {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.email-gmail-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+/* Saved PDF Passwords */
+.pw-list {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pw-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 0.82rem;
+}
+
+.pw-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+}
+
 /* Modal */
 .modal-backdrop {
   position: fixed;

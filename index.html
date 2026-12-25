@@ -239,6 +239,28 @@
         </div>
       </section>
 
+      <!-- Saved PDF Passwords Card -->
+      <section class="section">
+        <div class="io-card">
+          <div class="io-header">
+            <strong>PDF Passwords (Auto-Try)</strong>
+            <span class="storage-meter" id="pwCountLabel">0 saved</span>
+          </div>
+          <p class="gmail-help" style="margin:0 0 8px;">
+            Stored only on this device. When analyzing a locked PDF, all saved passwords are tried automatically.
+          </p>
+          <div class="gmail-config">
+            <input id="newPdfPasswordInput" type="password" placeholder="Add a PDF password (e.g. ABCD1508)" />
+            <button id="addPdfPasswordBtn" class="btn-mini primary" type="button">Add</button>
+          </div>
+          <div class="secondary-actions" style="margin-top:4px;">
+            <button id="togglePwListBtn" class="text-btn" type="button">Show saved passwords</button>
+            <button id="clearAllPwBtn" class="text-btn danger hidden" type="button">Clear all</button>
+          </div>
+          <div id="savedPwList" class="pw-list hidden"></div>
+        </div>
+      </section>
+
       <!-- Bulk Selection Action Bar -->
       <section class="bulk-bar hidden" id="bulkBar">
         <div class="bulk-info"><strong id="bulkCount">0</strong> selected</div>
